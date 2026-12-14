@@ -20,6 +20,9 @@ The cash table ends with a medium-term column (e.g. 2035-36) that has % GDP
 only; it is dropped. Only the MYEFO sub-rows are kept: the Budget sub-rows
 duplicate `bp1_estimates.parquet` (checked identical for 2025-26).
 
+Headline cash balance is not in either table; `load_myefo_hcb` takes it from
+the cash flow statement, using the BP1 parser.
+
 Output schema matches `bp1_estimates.parquet`::
 
     budget_year   str    "2025-26"   # the Budget this MYEFO revises
@@ -36,6 +39,7 @@ import re
 import pandas as pd
 import pdfplumber
 
+from src.data.bp1_hcb import load_hcb_from_pdf
 from src.utilities.paths import MYEFO_DIR
 
 _CAPTION_RE = re.compile(
@@ -123,6 +127,22 @@ def _parse_table(lines: list[str], caption_idx: int, budget_year: str) -> list[d
                     }
                 )
     return rows
+
+
+def load_myefo_hcb(budget_year: str) -> pd.DataFrame:
+    """Extract the MYEFO Headline cash balance from its cash flow statement.
+
+    The aggregates tables omit it, as BP1's do from 2022-23; the general
+    government sector cash flow statement carries it as "Equals headline
+    cash balance" ($m), in the same layout as BP1's.
+    """
+    path = MYEFO_DIR / budget_year / "myefo.pdf"
+    if not path.exists():
+        raise FileNotFoundError(f"No MYEFO PDF for {budget_year}: {path}")
+    df = load_hcb_from_pdf(path, budget_year)
+    if df.empty:
+        raise ValueError(f"No headline cash balance parsed from MYEFO {budget_year}")
+    return df
 
 
 def load_myefo_estimates(budget_year: str) -> pd.DataFrame:

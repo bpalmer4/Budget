@@ -34,6 +34,7 @@ Output schema::
     line_item     str    "Receipts" | "Payments" | "Underlying cash balance"
     measure       str    "$b"
     value         float
+    source_table  str    "Table 3.3"  # as captioned in this MYEFO; numbering varies by year
 """
 
 from __future__ import annotations
@@ -46,9 +47,10 @@ import pdfplumber
 from src.utilities.paths import MYEFO_DIR
 
 _CAPTION_RE = re.compile(
-    r"Reconciliation of general government sector underlying cash balance",
+    r"Reconciliation of general government sector underlying cash\b",  # "balance" may wrap
     re.IGNORECASE,
 )
+_TABLE_RE = re.compile(r"^(Table\s+\d+(?:\.\d+)*)\s*:")
 _YEAR_RE = re.compile(r"^\d{4}[-–—]\d{2}$")
 _NUMBER_RE = re.compile(r"^-?\d[\d,]*$")
 _FOOTNOTE_RE = re.compile(r"^\(?[a-z]\)\s")
@@ -165,5 +167,8 @@ def load_myefo_reconciliation(budget_year: str) -> pd.DataFrame:
             caption_idx = next(i for i, line in enumerate(lines) if _CAPTION_RE.search(line))
             rows = _parse_table(lines, caption_idx, budget_year)
             if rows:
-                return pd.DataFrame(rows)
+                table = _TABLE_RE.match(lines[caption_idx].strip())
+                if table is None:
+                    raise ValueError(f"No table number in MYEFO {budget_year} caption: {lines[caption_idx]!r}")
+                return pd.DataFrame(rows).assign(source_table=table.group(1))
     raise ValueError(f"No underlying cash balance reconciliation parsed from MYEFO {budget_year}")

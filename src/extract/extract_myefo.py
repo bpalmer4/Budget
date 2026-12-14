@@ -1,7 +1,8 @@
 """Extract MYEFO aggregates for every MYEFO on disk and write Parquet.
 
 Scans `data/MYEFO/` for fiscal-year directories with a `myefo.pdf`, parses the
-cash and accrual aggregates tables from each, and writes
+cash and accrual aggregates tables from each, plus the Headline cash balance
+from the cash flow statement, and writes
 `data/parquet/myefo_estimates.parquet`.
 
 Run:
@@ -14,7 +15,7 @@ import sys
 
 import pandas as pd
 
-from src.data.myefo_aggregates import load_myefo_estimates
+from src.data.myefo_aggregates import load_myefo_estimates, load_myefo_hcb
 from src.utilities.paths import MYEFO_DIR, PARQUET_DIR
 
 
@@ -39,7 +40,7 @@ def main() -> int:
     frames: list[pd.DataFrame] = []
     for year in years:
         try:
-            df = load_myefo_estimates(year)
+            df = pd.concat([load_myefo_estimates(year), load_myefo_hcb(year)], ignore_index=True)
         except Exception as exc:  # noqa: BLE001 - top-level extract, surface every failure
             print(f"  {year}: FAILED  ({type(exc).__name__}: {exc})", file=sys.stderr)
             continue

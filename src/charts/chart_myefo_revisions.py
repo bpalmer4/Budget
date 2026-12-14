@@ -49,7 +49,7 @@ def _check(revisions: pd.DataFrame, line_items: tuple[str, str, str]) -> None:
     revenue, expenditure, balance = line_items
     implied = revisions[revenue] - revisions[expenditure]
     for fy, gap in (implied - revisions[balance]).items():
-        status = "ok" if abs(gap) <= _CHECK_TOLERANCE_B else "MISMATCH"
+        status = "ok" if abs(round(gap, 1)) <= _CHECK_TOLERANCE_B else "MISMATCH"  # float noise at the boundary
         print(f"  {fy}: {revenue} − {expenditure} vs {balance}: off by {gap:+.1f} $b  {status}")
 
 

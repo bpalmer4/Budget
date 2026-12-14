@@ -20,6 +20,7 @@ Emits long-format rows matching `bp1_estimates.parquet`:
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pandas as pd
 import pdfplumber
@@ -67,16 +68,21 @@ def _parse_number(token: str) -> float | None:
 
 
 def load_bp1_hcb(budget_year: str) -> pd.DataFrame:
-    """Extract the Headline cash balance row from a BP1 cash flow statement.
-
-    Dedupes on (budget_year, fiscal_year, line_item, measure), keeping the
-    first occurrence (the general government sector statement precedes any
-    other sector's in every BP1).
-    """
+    """Extract the Headline cash balance row from a BP1 cash flow statement."""
     path = BUDGET_DIR / budget_year / "bp1.pdf"
     if not path.exists():
         raise FileNotFoundError(f"No BP1 PDF for {budget_year}: {path}")
+    return load_hcb_from_pdf(path, budget_year)
 
+
+def load_hcb_from_pdf(path: Path, budget_year: str) -> pd.DataFrame:
+    """Extract the "Equals headline cash balance" row from a cash flow statement in any PDF.
+
+    Used for BP1 and MYEFO, whose cash flow statements share the row layout.
+    Dedupes on (budget_year, fiscal_year, line_item, measure), keeping the
+    first occurrence (the general government sector statement precedes any
+    other sector's in every BP1 and MYEFO).
+    """
     # Fast pre-scan with PyMuPDF to find candidate pages, then re-extract just
     # those with pdfplumber (whose text layout the row parser is written for).
     doc = pymupdf.open(str(path))
